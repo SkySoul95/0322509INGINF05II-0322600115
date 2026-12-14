@@ -22,9 +22,11 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 ```
 
-Le dipendenze fornite sono per CPU. Per il training distribuito su Windows è
-preferibile WSL2. Per usare GPU NVIDIA, installare una build CUDA di PyTorch
-compatibile con il driver e aggiungere `--device cuda`: serve una GPU per processo.
+Le dipendenze fornite sono per CPU. Il training con un processo funziona su Windows;
+per DDP usare Docker o WSL2. La build Windows installata di PyTorch non avvia
+torchrun perché manca il supporto libuv. Per usare GPU NVIDIA, installare una build
+CUDA di PyTorch compatibile con il driver e aggiungere `--device cuda`: serve una
+GPU per processo.
 
 ## Addestramento e confronto
 
@@ -35,9 +37,10 @@ python benchmark.py results/full-single/metrics.json results/full-ddp/metrics.js
 python predict.py results/full-ddp/model.pt John works at Microsoft in London .
 ```
 
-Il primo avvio scarica CoNLL-2003 da Hugging Face, alla revisione fissata in
-`ner/data.py`. Non servono modelli preaddestrati. Consultare le condizioni di
-accesso e riutilizzo del corpus Reuters prima del download.
+Il primo avvio scarica gli split Parquet di CoNLL-2003 da Hugging Face, alla revisione
+fissata in `ner/data.py`. Questa versione evita lo script legacy del dataset,
+non supportato da datasets 4. Non servono modelli preaddestrati. Consultare le
+condizioni di accesso e riutilizzo del corpus Reuters prima del download.
 
 Ogni esecuzione salva `metrics.json` e `model.pt` nella cartella indicata da
 `--out`. Il vocabolario usa solo il training; il checkpoint viene scelto sulla
@@ -91,6 +94,31 @@ Il container avvia due processi CPU con Gloo. Cache del dataset e risultati
 persistono nei volumi. La configurazione usa un thread per processo; il confronto
 con la baseline deve avvenire nello stesso ambiente con due thread totali.
 
+Per ottenere anche la baseline e il benchmark nello stesso ambiente Linux:
+
+```sh
+docker compose run --rm trainer python train.py --threads 2 --out results/docker-single
+docker compose run --rm trainer python benchmark.py results/docker-single/metrics.json results/full-ddp/metrics.json
+```
+
+## Verifica locale del 14 dicembre 2026
+
+Verificati i tre test unitari, il training CPU su Windows, la baseline e DDP in
+Docker, il benchmark, l'inferenza dai checkpoint e la generazione del DOCX.
+I run hanno usato **un'epoca sull'intero corpus**, con batch globale 32:
+
+| Ambiente | Processi | Thread per processo | Training + validazione | F1 test |
+| --- | --- | --- | --- | --- |
+| Docker, baseline | 1 | 2 | 47,12 s | 0,613 |
+| Docker, DDP | 2 | 1 | 45,24 s | 0,613 |
+
+Speedup osservato: 1,04; efficienza: 0,52. Una singola esecuzione breve verifica
+il funzionamento del flusso, ma non basta per conclusioni sulla scalabilità.
+Gli esperimenti da 10 epoche e le ripetizioni per la relazione restano da eseguire.
+I risultati locali sono in `results/local-single`, `results/docker-single` e
+`results/docker-ddp`; il DOCX di verifica è in `results/local-single/relazione.docx`,
+con la data della prova ancora da confermare.
+
 ## Relazione
 
 Dopo un addestramento su CoNLL-2003:
@@ -102,8 +130,8 @@ python report.py --metrics results/full-ddp/metrics.json --date GG/MM/AAAA
 
 Sostituire la data con quella effettiva. Esportare il DOCX in PDF con Word o
 LibreOffice e verificare l'impaginazione richiesta. Risultati, checkpoint e
-relazioni generate restano esclusi da Git. Non sono incluse metriche sperimentali:
-vanno prodotte e controllate sul corpus reale prima della consegna.
+relazioni generate restano esclusi da Git. Prima della consegna completare gli
+esperimenti e controllare i risultati sul corpus reale.
 
 ChatGPT ha fornito assistenza nella progettazione, nel codice e nella
 documentazione.
