@@ -1,8 +1,0 @@
-test_fan (test_core.Core.test_fan) ... ok
-test_padding_and_gradient (test_core.Core.test_padding_and_gradient) ... ok
-test_spans (test_core.Core.test_spans) ... ok
-
-----------------------------------------------------------------------
-Ran 3 tests in 4.659s
-
-OK
