@@ -1,21 +1,85 @@
-import argparse,json
+﻿"""Genera una relazione breve usando le metriche ottenute su CoNLL-2003."""
+
+import argparse
+import json
 from pathlib import Path
+
 from docx import Document
-from docx.shared import Cm,Pt,RGBColor
+from docx.shared import Cm, Pt
+
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--metrics',default='results/smoke-ddp/metrics.json'); p.add_argument('--date',default='da confermare'); a=p.parse_args(); m=json.loads(Path(a.metrics).read_text()); d=Document(); s=d.sections[0]; s.page_width=Cm(21); s.page_height=Cm(29.7); s.top_margin=s.bottom_margin=Cm(1.7); s.left_margin=s.right_margin=Cm(2)
-    normal=d.styles['Normal']; normal.font.name='Calibri'; normal.font.size=Pt(11); normal.paragraph_format.space_after=Pt(6)
-    d.core_properties.author='Matteo Mumoli'; d.core_properties.title='Distributed NER Pipeline'
-    d.add_paragraph('UNIVERSITÀ TELEMATICA SAN RAFFAELE ROMA  |  LM-32').runs[0].font.color.rgb=RGBColor.from_string('31546B')
-    d.add_heading('Distributed NER Pipeline',0); d.add_paragraph('Matteo Mumoli · Intelligenza Artificiale Scalabile · 0322509INGINF05II\nProva intermedia: '+a.date)
-    if m['dataset']!='CoNLL-2003': d.add_paragraph('BOZZA DI COLLAUDO — non pronta per la consegna.').runs[0].bold=True
-    def section(h,t):
-        d.add_heading(h,2); d.add_paragraph(t)
-    section('Obiettivo e dati','Propongo un sistema di Named Entity Recognition per individuare persone, organizzazioni, luoghi e altre entità in testi inglesi. Utilizzo CoNLL-2003 con split ufficiali e vocabolario costruito soltanto sul training. Addestro da zero una BiLSTM-CRF con embedding casuali, AdamW e seed 42; seleziono il checkpoint tramite F1 di validazione.')
-    section('Architettura e pattern','Introduco il Batching Pattern con mini-batch e padding dinamico; applico lo Sharding Pattern con DistributedSampler e la Collective Communication con PyTorch DDP per sincronizzare i gradienti. Uso Fan-out/Fan-in per codificare partizioni indipendenti e ricomporle in ordine. Docker Compose definisce un ambiente riproducibile con due rank CPU. I riferimenti didattici sono le lezioni 004, 005, 008 e 014.')
-    t=m['test']; label='Collaudo sintetico (non CoNLL-2003)' if m['dataset']!='CoNLL-2003' else 'Valutazione CoNLL-2003'; section('Valutazione',f"{label}: {m['world_size']} processi, {m['epochs']} epoche, batch globale {m['global_batch']}; split {m['split_sizes']}. Precision {t['precision']:.3f}, recall {t['recall']:.3f}, F1 micro per entità {t['f1']:.3f}. Tempo training e validazione: {m['training_validation_seconds']:.2f} s. " + ('Il download del corpus reale non è stato possibile nell’ambiente di collaudo; le metriche non rappresentano le prestazioni sul task reale.' if m['dataset']!='CoNLL-2003' else 'La valutazione usa match esatto di confini e tipo; aggrego i conteggi globali prima di calcolare F1.'))
-    section('Complessità e limiti','Il progetto mira a coprire task complesso, dati reali, multiprocesso, containerizzazione e pattern. Il training multiprocesso è stato collaudato su CPU; il container non è stato verificato nell’ambiente di sviluppo. L’overhead di sincronizzazione può limitare lo speedup. Il codice è previsto in archivio ZIP separato.')
-    section('Trasparenza e fonti','ChatGPT è stato utilizzato per supportare progettazione, codice, test e stesura della relazione. Il materiale deve essere verificato e compreso prima della consegna. Fonti: dispense del corso; CoNLL-2003 (aclanthology.org/W03-0419/); documentazione PyTorch DDP.')
-    d.save('Relazione_Matteo_Mumoli_0322509INGINF05II.docx')
-if __name__=='__main__': main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--metrics', default='results/full-ddp/metrics.json')
+    parser.add_argument('--date', required=True, help='data effettiva della prova')
+    parser.add_argument('--out', default='Relazione_Matteo_Mumoli_0322509INGINF05II.docx')
+    args = parser.parse_args()
+    metrics = json.loads(Path(args.metrics).read_text(encoding='utf-8'))
+    if metrics['dataset'] != 'CoNLL-2003':
+        parser.error('La relazione richiede metriche ottenute su CoNLL-2003')
+
+    document = Document()
+    page = document.sections[0]
+    page.page_width = Cm(21)
+    page.page_height = Cm(29.7)
+    page.top_margin = page.bottom_margin = Cm(1.7)
+    page.left_margin = page.right_margin = Cm(2)
+    normal = document.styles['Normal']
+    normal.font.name = 'Calibri'
+    normal.font.size = Pt(11)
+    normal.paragraph_format.space_after = Pt(6)
+    document.core_properties.author = 'Matteo Mumoli'
+    document.core_properties.title = 'Distributed NER Pipeline'
+
+    def section(title, text):
+        """Mantiene uniforme la struttura delle sezioni della relazione."""
+        document.add_heading(title, 2)
+        document.add_paragraph(text)
+
+    document.add_paragraph('UNIVERSITÀ TELEMATICA SAN RAFFAELE ROMA | LM-32')
+    document.add_heading('Distributed NER Pipeline', 0)
+    document.add_paragraph(
+        'Matteo Mumoli · Intelligenza Artificiale Scalabile · 0322509INGINF05II\n'
+        f'Prova intermedia: {args.date}'
+    )
+    section('Obiettivo e dati', (
+        'Il sistema individua persone, organizzazioni, luoghi e altre entità in testi inglesi. '
+        'Utilizza CoNLL-2003 con split ufficiali e vocabolario costruito sul solo training. '
+        'La BiLSTM-CRF viene addestrata da zero con embedding casuali, AdamW e seed 42. '
+        'Il checkpoint viene selezionato tramite F1 di validazione.'
+    ))
+    section('Architettura e pattern', (
+        'Il Batching Pattern usa mini-batch e padding dinamico; lo Sharding Pattern '
+        'ripartisce il training con DistributedSampler. PyTorch DDP sincronizza i gradienti '
+        'con comunicazioni collettive. Il preprocessing applica Fan-out/Fan-in a partizioni '
+        'indipendenti, ricomposte in ordine. Docker Compose configura due processi CPU '
+        'sullo stesso host. Riferimenti didattici: lezioni 004, 005, 008 e 014.'
+    ))
+    test = metrics['test']
+    section('Valutazione', (
+        f"CoNLL-2003: {metrics['world_size']} processi, {metrics['epochs']} epoche, "
+        f"batch globale {metrics['global_batch']}; split {metrics['split_sizes']}. "
+        f"Precision {test['precision']:.3f}, recall {test['recall']:.3f}, "
+        f"F1 micro per entità {test['f1']:.3f}. "
+        f"Training e validazione: {metrics['training_validation_seconds']:.2f} s. "
+        'Il test viene valutato dopo la selezione del checkpoint. '
+        'La metrica richiede confini e tipo esatti e viene calcolata sui conteggi globali.'
+    ))
+    section('Limiti', (
+        'Ogni processo mantiene una copia del corpus e del modello. '
+        'La CRF apprende le transizioni senza imporre vincoli BIO rigidi. '
+        'Il costo della sincronizzazione può limitare lo speedup: il confronto richiede '
+        'lo stesso budget di thread e più esecuzioni. Il solo tempo di un run '
+        'non dimostra la scalabilità del sistema.'
+    ))
+    section('Trasparenza e fonti', (
+        'ChatGPT è stato utilizzato come supporto per progettazione, codice, test e relazione. '
+        'Il materiale richiede verifica e comprensione prima della consegna. '
+        'Fonti: dispense del corso; CoNLL-2003 (aclanthology.org/W03-0419/); '
+        'documentazione PyTorch DDP.'
+    ))
+    document.save(args.out)
+
+
+if __name__ == '__main__':
+    main()
