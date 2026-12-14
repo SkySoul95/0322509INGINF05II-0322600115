@@ -1,9 +1,10 @@
-services:
+﻿services:
   trainer:
     build: .
     volumes:
       - ./results:/app/results
       - hf-cache:/cache
-    command: ["torchrun", "--standalone", "--nproc-per-node=2", "train.py", "--out", "results/full-ddp"]
+    # Due processi, un thread ciascuno: stesso budget della baseline a due thread.
+    command: ["torchrun", "--standalone", "--nproc-per-node=2", "train.py", "--threads", "1", "--out", "results/full-ddp"]
 volumes:
   hf-cache:
