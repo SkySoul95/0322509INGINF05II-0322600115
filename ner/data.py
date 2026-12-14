@@ -9,14 +9,19 @@ from torch.nn.utils.rnn import pad_sequence
 
 TAGS = ['O', 'B-PER', 'I-PER', 'B-ORG', 'I-ORG', 'B-LOC', 'I-LOC', 'B-MISC', 'I-MISC']
 REPO = 'eriktks/conll2003'
-REV = 'e8237f8875e4ecf7f60b07ae49691b85cf893410'
+REV = 'ce85b39f9dd99f552d0739d456814e95fb6a39b0'
 
 
 def load_data():
     """Restituisce train, validation e test con gli stessi ID di TAGS."""
     from datasets import load_dataset
 
-    dataset = load_dataset(REPO, revision=REV)
+    # La versione Parquet evita lo script legacy, non supportato da datasets 4.
+    files = {
+        split: f'hf://datasets/{REPO}@{REV}/conll2003/{split}/0000.parquet'
+        for split in ('train', 'validation', 'test')
+    }
+    dataset = load_dataset('parquet', data_files=files)
     names = dataset['train'].features['ner_tags'].feature.names
     # Gli ID del corpus potrebbero avere un ordine diverso da quello del modello.
     tag_ids = [TAGS.index(name) for name in names]
