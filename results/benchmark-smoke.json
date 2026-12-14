@@ -1,0 +1,9 @@
+{
+  "dataset": "synthetic smoke only",
+  "speedup": 0.6919923564692261,
+  "efficiency": 0.34599617823461304,
+  "single_seconds": 0.18211886600010985,
+  "distributed_seconds": 0.26318045900006837,
+  "single_f1": 0.8148148148148148,
+  "distributed_f1": 0.8148148148148148
+}

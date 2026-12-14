@@ -1,0 +1,7 @@
+﻿__pycache__/
+*.py[cod]
+.venv/
+results/
+# Le relazioni esistenti usano dati sintetici: rigenerarle con metriche reali.
+Relazione_*.docx
+Relazione_*.pdf

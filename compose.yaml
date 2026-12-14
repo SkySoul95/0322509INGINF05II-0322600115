@@ -1,0 +1,9 @@
+services:
+  trainer:
+    build: .
+    volumes:
+      - ./results:/app/results
+      - hf-cache:/cache
+    command: ["torchrun", "--standalone", "--nproc-per-node=2", "train.py", "--out", "results/full-ddp"]
+volumes:
+  hf-cache:
